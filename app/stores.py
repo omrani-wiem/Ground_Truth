@@ -34,6 +34,6 @@ def search(backend, conn, tenant, vector, k):
     if backend == "chroma":
         res = chroma().query(query_embeddings=[vector.tolist()], n_results=k, where={"tenant": tenant})
         return [int(i) for i in res["ids"][0]]
-    rows = conn.execute("SELECT id FROM chunks WHERE tenant=%s AND embedding IS NOT NULL "
-                        "ORDER BY embedding <=> %s LIMIT %s", (tenant, vector, k))
+    rows = conn.execute("SELECT c.id FROM chunks c JOIN documents d ON d.id=c.doc_id WHERE c.tenant=%s AND d.active "
+                        "ORDER BY c.embedding <=> %s LIMIT %s", (tenant, vector, k))
     return [r[0] for r in rows]

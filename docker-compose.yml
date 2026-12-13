@@ -20,7 +20,7 @@ services:
       qdrant: {condition: service_started}
       chroma: {condition: service_started}
       ollama: {condition: service_started}
-    ports: ["127.0.0.1:8000:8000"]
+    ports: ["127.0.0.1:8081:8000"]
     volumes: ["./data:/srv/data", "./tests:/srv/tests"]
     environment:
       BACKEND: pgvector

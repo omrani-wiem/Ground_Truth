@@ -1,0 +1,89 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ground Truth</title>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#10233f;--paper:#eef2f6;--white:#fff;--sign:#ffcc14;--line:#c5d0dc}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif}
+header{background:var(--ink);color:var(--white);padding:14px 24px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;border-bottom:6px solid var(--sign)}
+h1{margin:0 auto 0 0;font-size:24px;font-weight:800}
+h2{font-size:18px;margin:0 0 12px}
+input,button,select{font:inherit;padding:9px 12px;border:1px solid var(--line);border-radius:4px}
+button{background:var(--sign);border-color:var(--sign);color:var(--ink);font-weight:800;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:3px solid #2668e8;outline-offset:2px}
+main{display:grid;grid-template-columns:260px 1fr 340px;gap:24px;padding:24px;align-items:start}
+ul{list-style:none;padding:0;margin:0 0 16px}
+li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+li button,.cite{background:none;border:0;padding:0 2px;text-decoration:underline;font-weight:600}
+.msg{padding:14px 16px;margin-bottom:12px;white-space:pre-wrap}
+.q{font-weight:800;font-size:19px;padding-left:0}.a{background:var(--white);border-left:6px solid var(--sign)}
+form{display:flex;gap:8px}#question{flex:1;min-width:0}
+.src{background:var(--white);padding:14px;margin-bottom:10px;font-size:14px;border:2px solid transparent}
+.src.on{border-color:var(--ink);background:#fff6cc}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>Ground Truth</h1>
+<label for="key">Clé de la compagnie</label><input id="key" type="password" value="key-a">
+<button id="login">Ouvrir</button></header>
+<main>
+<section><h2 id="company">Documents</h2><ul id="docs"></ul>
+<label for="file">Ajouter ou mettre à jour (PDF, Markdown)</label><input id="file" type="file" accept=".pdf,.md" style="width:100%"></section>
+<section><h2>Questions</h2><div id="chat" aria-live="polite"></div>
+<form id="ask"><input id="question" placeholder="Quel poids est autorisé en soute ?" required aria-label="Question"><button id="send">Demander</button></form></section>
+<section><h2>Sources</h2><div id="sources">Les passages cités apparaîtront ici.</div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text||'';if(cls)e.className=cls;return e}
+async function api(url,opt={}){
+  const r=await fetch(url,{...opt,headers:{'X-API-Key':$('key').value,...opt.headers}});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(d.detail||'Le service a échoué. Vérifiez « docker compose logs api ».');
+  return d;
+}
+async function load(){
+  const key=$('key').value;
+  try{
+    const d=await api('/documents');
+    if(key!==$('key').value)return;
+    $('company').textContent='Documents de '+d.company;
+    $('docs').replaceChildren(...d.documents.map(x=>{
+      const li=el('li'),b=el('button','Supprimer');
+      li.append(el('span',x.name+(x.version?' (v'+x.version+')':' (en attente)')),b);
+      b.onclick=async()=>{if(confirm('Supprimer '+x.name+' ?')){await api('/documents/'+encodeURIComponent(x.name),{method:'DELETE'});load()}};
+      return li}));
+  }catch(e){$('company').textContent=e.message;$('docs').replaceChildren()}
+}
+function reset(){$('chat').replaceChildren();$('sources').textContent='Les passages cités apparaîtront ici.';load()}
+$('login').onclick=reset;
+$('key').oninput=()=>{$('chat').replaceChildren();$('docs').replaceChildren();$('sources').textContent=''};
+$('file').onchange=async()=>{
+  const f=$('file').files[0];if(!f)return;
+  try{await api('/documents/'+encodeURIComponent(f.name),{method:'PUT',body:f});load()}catch(e){alert(e.message)}
+  $('file').value='';
+};
+function showSources(list){
+  $('sources').replaceChildren(...list.map(s=>{
+    const d=el('div','','src');d.id='s'+s.id;
+    d.append(el('strong',`[${s.id}] ${s.document}, page ${s.page}, v${s.version}`),el('div',s.text));return d}));
+}
+$('ask').onsubmit=async ev=>{
+  ev.preventDefault();
+  const q=$('question').value,key=$('key').value,a=el('div','Recherche dans vos documents…','msg a');
+  $('chat').append(el('div',q,'msg q'),a);$('send').disabled=true;$('question').value='';
+  try{
+    const d=await api('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+    if(key===$('key').value){
+      a.replaceChildren(...d.answer.split(/(\[\d+\])/).map(part=>{
+        const m=part.match(/^\[(\d+)\]$/);if(!m)return document.createTextNode(part);
+        const b=el('button',part,'cite');
+        b.onclick=()=>{showSources(d.sources);const s=$('s'+m[1]);if(s){s.classList.add('on');s.scrollIntoView({block:'nearest'})}};
+        return b}));
+      showSources(d.sources);
+    }
+  }catch(e){a.textContent=e.message}
+  $('send').disabled=false;
+};
+load();setInterval(load,10000);
+</script></body></html>

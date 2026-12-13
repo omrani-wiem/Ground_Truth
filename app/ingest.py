@@ -21,7 +21,7 @@ def read(path):
     return [(1, path.read_text(encoding="utf-8"))]
 
 def retire(conn, doc_id):
-    ids = [r[0] for r in conn.execute("DELETE FROM chunks WHERE doc_id=%s RETURNING id", (doc_id,))]
+    ids = [r[0] for r in conn.execute("SELECT id FROM chunks WHERE doc_id=%s", (doc_id,))]
     conn.execute("UPDATE documents SET active=false WHERE id=%s", (doc_id,))
     stores.delete(ids)
 
@@ -44,11 +44,12 @@ def add(conn, tenant, path, digest, old):
 def sync():
     with core.connect() as conn:
         known = {(t, n): (i, h) for i, t, n, h in
-                 conn.execute("SELECT id,tenant,name,hash FROM documents WHERE active")}
+                 conn.execute("SELECT id,tenant,name,hash FROM documents WHERE active")
+                 if not t.startswith("_")}
         conn.commit()
         seen = set()
         for path in DATA.glob("*/*"):
-            if path.suffix.lower() not in (".pdf", ".md"):
+            if path.parent.name.startswith("_") or path.suffix.lower() not in (".pdf", ".md"):
                 continue
             key = (path.parent.name, path.name)
             seen.add(key)
