@@ -1,0 +1,30 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment: {POSTGRES_PASSWORD: rag, POSTGRES_DB: rag}
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: {test: ["CMD", "pg_isready", "-U", "postgres", "-d", "rag"], interval: 3s, retries: 20}
+  qdrant:
+    image: qdrant/qdrant
+    volumes: [qd:/qdrant/storage]
+  chroma:
+    image: chromadb/chroma:1.0.15
+    volumes: [ch:/data]
+  ollama:
+    image: ollama/ollama
+    volumes: [ol:/root/.ollama]
+  api:
+    build: .
+    depends_on:
+      db: {condition: service_healthy}
+      qdrant: {condition: service_started}
+      chroma: {condition: service_started}
+      ollama: {condition: service_started}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["./data:/srv/data", "./tests:/srv/tests"]
+    environment:
+      BACKEND: pgvector
+      SEARCH: hybrid
+      API_KEYS: "key-a:airline_a,key-b:airline_b"
+    restart: on-failure
+volumes: {pg: {}, qd: {}, ch: {}, ol: {}}
