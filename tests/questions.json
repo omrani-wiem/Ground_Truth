@@ -1,0 +1,4 @@
+[
+ {"tenant": "airline_a", "question": "Quel est le poids autorisé en soute en économique ?", "document": "bagages.md", "expected": "23"},
+ {"tenant": "airline_b", "question": "Quel est le poids autorisé en soute en économique ?", "document": "bagages.md", "expected": "30"}
+]

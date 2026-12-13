@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+psycopg[binary]
+pgvector
+numpy
+qdrant-client
+chromadb-client==1.0.15
+pypdf
+httpx
